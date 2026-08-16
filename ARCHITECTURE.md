@@ -51,9 +51,11 @@ Service layer (business rules, orchestration)
 - `SquadService` — mod-managed per-guild player list (add/remove per position)
 - `LeaderboardService` — aggregation queries over `ScoreLedger` for rankings and per-user stats
 
-### DB layer (planned)
+### DB layer (models done; repos pending)
 
-SQLAlchemy 2.0 (async, `aiosqlite` driver) models + thin repos, one file per aggregate, mirroring the DB-layer conventions in `CLAUDE.md` (repos do exactly one query each; no business logic in repos). Alembic for migrations from the first schema commit — a fantasy-scoring schema will change as open questions in `info.md` get resolved, and hand-rolled `ALTER TABLE` scripts are not worth the risk.
+`db/models.py` — SQLAlchemy 2.0 async models for the full data model below, all 10 tables. `db/session.py` — async engine/session factory (`init_db()`/`close_db()`, same shape as the prior bot's Mongo client wiring). Alembic (async template) is initialized at repo root (`alembic/`), wired to read `Base.metadata` and `settings.DATABASE_URL` directly rather than duplicating config — `alembic revision --autogenerate -m "..."` after any model change, `alembic upgrade head` to apply. First migration (`initial schema`) generated and confirmed to apply cleanly.
+
+Thin repos (one file per aggregate, `create`/`get_*`/`update_*` methods doing exactly one query each, per `CLAUDE.md`) are not written yet — they land alongside the services/commands that need them (roadmap steps 8-9), not speculatively ahead of a caller.
 
 ### External API layer (planned)
 
@@ -135,13 +137,13 @@ Living checklist — check items off as they land, and update this section (not 
 
 - [x] 1. Spec restructure + open questions resolved (`info.md`, `DECISIONS.md`)
 - [x] 2. Sports-data API researched, provider-abstraction designed (`ARCHITECTURE.md` §External API layer)
-- [ ] 3. Project scaffolding — `requirements.txt` updated off Mongo, directory layout, `config.py` (`pydantic-settings`, incl. `SPORTS_DATA_PROVIDER`/team id/API key), logging util
-- [ ] 4. DB layer — SQLAlchemy models for the full data model above, Alembic init + first migration, thin repos
-- [ ] 5. `ScoringService` — pure functions for Game 1 (per-match + perfect ticket) and Game 2 (goal/assist/card/clean-sheet/recovery rules, GK rows dormant, captain path behind beta flag), exhaustively unit-tested against `info.md`'s tables. Season-bonus path stubbed pending the one remaining open question.
-- [ ] 6. `SportsDataProvider` interface + `ApiFootballProvider` implementation, tested against recorded fixture payloads
-- [ ] 7. Discord bot skeleton — `bot/bot.py`, `setup_hook` wiring, `bot/embeds.py` design-system module
-- [ ] 8. Mod configuration commands — channels allow-list, kickoff overrides, squad list management, manual score entry, beta-flag toggle (captain)
-- [ ] 9. Core user commands — `/predict score`, `/predict topscorer`/`topassister`, `/select5asideteam`
+- [x] 3. Project scaffolding — `requirements.txt` updated off Mongo, directory layout, `config.py`, `utils/logger.py`, `env.example`
+- [x] 4. DB layer — SQLAlchemy models for the full data model, Alembic (async template) initialized + first migration generated and applied against a real SQLite file. Repos (thin `create`/`get_*`/`update_*` wrappers) not yet written — needed by step 8-9's command/service work, not before.
+- [x] 5. `ScoringService` — pure functions for Game 1 (per-match + perfect ticket) and Game 2 (goal/assist/card/clean-sheet/recovery rules, GK rows dormant, captain path not yet wired to squad selection), 43 passing unit tests against every rule in `info.md`. Season-bonus path stubbed (raises `NotImplementedError`) pending the one remaining open question.
+- [x] 6. `SportsDataProvider` interface (`api/base.py`) + `ApiFootballProvider` implementation (`api/football_provider.py`), 8 tests against representative fixture/event/player-stats/status payloads (`httpx.MockTransport`, no live API call). Two known gaps to handle in `ResultService` (step 10): (a) `PlayerFixtureStatsDTO.own_goals` is always 0 from the provider — own goals surface via `/fixtures/events`, not `/fixtures/players`, so `ResultService` must merge `GoalType.OWN_GOAL` events into the corresponding player's stats before calling `ScoringService`; (b) `tackles_and_recoveries` is an explicit approximation (tackles won + interceptions) since API-FOOTBALL has no native "ball recoveries" stat — worth a real-payload spot check.
+- [x] 7. Discord bot skeleton — `bot/bot.py` (`FCPLBot`, `setup_hook`, no privileged intents), `main.py`, `bot/embeds.py` design-system module (palette + builders). Repos are opened per-command via `bot.session_factory`, not stored as bot attributes — an async SQLAlchemy session isn't safely shareable the way the prior bot's Motor client was; see the note added to `CLAUDE.md` §Target architecture.
+- [~] 8. Mod configuration commands — **done:** `/configure channels` (allow-list), `/configure squad_add`/`squad_remove`/`squad_list`, `/configure match_add` (manual match entry — doubles as both the pre-scheduler bootstrap and the spec's manual-override requirement). **Not done:** a command to *edit* an existing match's kickoff/result (`MatchRepo.set_kickoff`/`set_result` exist and are tested at the repo layer, just not exposed via a slash command yet), beta-flag toggle command for captain (`GuildConfigRepo.set_beta_feature` exists, same story).
+- [~] 9. Core user commands — **done:** `/predict score`, full flow (match select → modal → first-scorer select → other-scorers select, only when >1 RM goal predicted), backed by `PredictionService` (lock-time = kickoff enforced, negative-value validation, re-submission overwrites before lock per `info.md` §4). **Known v1 limitation:** the goalscorer multi-select can't express a repeated pick (e.g. a predicted hat-trick) in one pass — each player selectable once per prediction; revisit if it matters in practice. **Not done:** `/predict topscorer`/`topassister` (blocked on the one remaining open rule), `/select5asideteam` (Game 2).
 - [ ] 10. Scheduler jobs — daily schedule sync, result sync (+ manual-override recompute path shared with it)
 - [ ] 11. Leaderboard/stats commands + "view prediction" commands
 - [ ] 12. Deployment — Dockerfile, docker-compose, env.example, README setup instructions filled in for real

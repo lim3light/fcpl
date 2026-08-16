@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     API_KEY: str = Field(validation_alias=AliasChoices("API_KEY", "SPORTS_DATA_API_KEY"))
     SPORTS_DATA_BASE_URL: str = "https://v3.football.api-sports.io"
     SPORTS_DATA_TIMEOUT: int = 30  # seconds
-    TEAM_ID: int = 541  # Real Madrid in API-FOOTBALL; still config, not a literal in code
+    TEAM_ID: int = 541  # Real Madrid in API-FOOTBALL, confirmed 2026-08-16; still config, not a literal in code
 
     # Schedule/result sync cadence
     SCHEDULE_SYNC_HOUR_UTC: int = 6  # one call/day

@@ -42,6 +42,7 @@ This project maintains four docs continuously, not just at kickoff. **Whenever a
 | `DECISIONS.md` | A consequential technical/product decision is made or changed | **Append-only.** Never edit a past entry — add a new one that supersedes it and says so |
 | `CHANGELOG.md` | Any merge-worthy change lands | Dated entries under `[Unreleased]`; roll into a versioned block at release |
 | `info.md` | A rules/requirements open question gets resolved, or the product spec changes | Update the relevant section in place; move resolved items out of §8 |
+| `STEPS.md` | A human setup action (portal steps, `.env` fields, invite process) changes or a milestone unlocks a new "you can now do X" step | User-facing checklist, current-state, no history |
 
 If a task is scoped enough that it's unclear which doc(s) apply, err toward updating more rather than fewer — a stale doc is worse than a redundant note. See the `fcpl-doc-maintenance-policy` memory for the fuller policy this table summarizes.
 
@@ -69,7 +70,9 @@ DB layer (repos) / AI or other external-API layer
 - **DB layer** (`db/`): thin repos wrapping the async SQLAlchemy session. `db/models.py` is the single source of truth for data shape — add new fields/tables there first (plus an Alembic migration), then thread them through service → repo → embed/UI.
 - **External-API layer** (`api/`): wraps whatever third-party API is in play (api-football.com here) behind a client class that takes structured data in and returns a structured, validated Pydantic model out. It never imports Discord types. Callers handle the Discord side.
 
-Wire everything together in one place — the bot subclass's `setup_hook()` — in dependency order: DB → repos → external clients → services → persistent views → cogs → slash-command sync. Store services/repos as attributes on the bot instance (`self.bot.X`) rather than module-level globals or singletons; cogs and views access them through the bot object passed into their constructors.
+Wire everything together in one place — the bot subclass's `setup_hook()` — in dependency order: DB → external clients → services → persistent views → cogs → slash-command sync.
+
+**A caveat learned building this project's DB layer**: with an async ORM session (SQLAlchemy `AsyncSession`, here), the session is *not* safe to share across concurrent interactions the way a Motor/Mongo client is — so repos aren't bot attributes. Instead the bot stores a `session_factory`, and each command opens a short-lived session per call (`async with bot.session_factory() as session:`), constructing repos against it there. Long-lived, genuinely shareable things (an HTTP-based external API client, same as `OpenRouterClient` was) *are* still bot attributes. Don't assume "store it on the bot" is universally correct — check whether the thing being stored is safe under concurrent use first.
 
 ---
 

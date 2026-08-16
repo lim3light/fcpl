@@ -148,7 +148,7 @@ Predicted once at the start of the season only. A lock-in command prevents chang
   - `GET /players/squads?team={id}` — optional: bootstrap/refresh the mod-managed squad list instead of fully manual entry
   - `GET /status` — quota/account health
   - Response envelope: `{"get", "parameters", "errors", "results", "paging", "response": [...]}` on every endpoint.
-  - Real Madrid's `team_id` in API-FOOTBALL is well-known/stable (`541`) — still a config value, not a literal, in case the bot is ever pointed at a different club or provider.
+  - Real Madrid's `team_id` in API-FOOTBALL is `541` (user-confirmed 2026-08-16) — still a config value (`TEAM_ID` in `.env`), not a literal, in case the bot is ever pointed at a different club or provider.
 
 ### 6.3 Observability
 
