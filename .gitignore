@@ -1,0 +1,15 @@
+.env
+readme.txt
+readme_claude.txt
+__pycache__/
+*/*/__pycache__/
+how_to.md
+__pycache__/
+*.py[cod]
+test.ipynb
+test.py
+logs/bot.log
+mod_guide.md
+*.png
+.claude
+issues.md
